@@ -3,7 +3,9 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -211,5 +213,45 @@ func TestShellKeepsLiveOneRestartsDeadOne(t *testing.T) {
 		if got := bytes.Contains(calls, []byte("new-session")); got != restart {
 			t.Errorf("pane_dead=%s: new-session %v, want %v:\n%s", dead, got, restart, calls)
 		}
+	}
+}
+
+func TestSpectrum(t *testing.T) {
+	root := t.TempDir()
+	spectrum := filepath.Join(root, "projects")
+	os.MkdirAll(filepath.Join(spectrum, "a", "deep"), 0o755)
+	os.MkdirAll(filepath.Join(root, "elsewhere"), 0o755)
+	os.Symlink(filepath.Join(root, "elsewhere"), filepath.Join(spectrum, "detour"))
+	e := &Engine{data: t.TempDir(), spectrum: spectrum}
+
+	for _, dir := range []string{root, filepath.Join(root, "elsewhere"), filepath.Join(spectrum, "detour")} {
+		if _, err := e.Create("", dir, ""); err == nil {
+			t.Errorf("Create(%s) accepted outside the spectrum", dir)
+		}
+	}
+	if _, err := os.Stat(e.labsFile()); err == nil {
+		t.Error("a refused lab reached labs.json")
+	}
+	if !e.inSpectrum(filepath.Join(spectrum, "a", "deep")) || !e.inSpectrum(spectrum) {
+		t.Error("dirs under the spectrum refused")
+	}
+	if !(&Engine{spectrum: "/"}).inSpectrum(root) {
+		t.Error("spectrum / refused a dir")
+	}
+
+	dirs := func(p string) (out []string) {
+		w := httptest.NewRecorder()
+		e.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/dirs?p="+url.QueryEscape(p), nil))
+		json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	if got := dirs(""); len(got) != 1 || got[0] != spectrum {
+		t.Errorf("dirs(\"\") = %v, want the spectrum", got)
+	}
+	if got := dirs(root + "/"); len(got) != 1 || got[0] != spectrum {
+		t.Errorf("dirs above = %v, want the spectrum", got)
+	}
+	if got := dirs(spectrum + "/"); len(got) != 1 || got[0] != filepath.Join(spectrum, "a") {
+		t.Errorf("dirs inside = %v, want a only (no detour)", got)
 	}
 }

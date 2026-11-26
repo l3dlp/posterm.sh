@@ -144,6 +144,8 @@
   "err.machine_name": "empty machine name, or the hub already uses it",
   "err.no_tmux": "no tmux. POSTERM is built on it; install tmux >= 3.1",
   "err.no_dir": "no such dir: {dir}",
+  "err.bad_spectrum": "POSTERM_SPECTRUM: no such dir: {dir}",
+  "err.outside_spectrum": "{dir} is outside the spectrum ({spectrum}): labs live under it",
   "err.no_lab": "no such lab",
   "err.rolled_back": "{err}. Rolled back, nothing written.",
   "err.bad_zip": "broken zip: {err}",

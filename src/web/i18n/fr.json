@@ -144,6 +144,8 @@
   "err.machine_name": "nom de machine vide ou déjà pris par le hub",
   "err.no_tmux": "tmux introuvable : POSTERM s'appuie dessus pour faire vivre les labos",
   "err.no_dir": "dossier introuvable : {dir}",
+  "err.bad_spectrum": "POSTERM_SPECTRUM : dossier introuvable : {dir}",
+  "err.outside_spectrum": "{dir} est hors du spectre ({spectrum}) : les labos vivent en dessous",
   "err.no_lab": "labo inconnu",
   "err.rolled_back": "{err} (rien n'a été gardé)",
   "err.bad_zip": "zip illisible : {err}",

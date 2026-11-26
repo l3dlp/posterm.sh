@@ -76,6 +76,8 @@ type Engine struct {
 	data   string
 	quiet  int64
 	dialog *regexp.Regexp
+	// spectrum is the root every lab's dir must be under (POSTERM_SPECTRUM).
+	spectrum string
 
 	mu     sync.Mutex
 	states map[string]*LabState
@@ -101,7 +103,11 @@ func NewEngine(data string) (*Engine, error) {
 	if quiet < 2 {
 		quiet = 2
 	}
-	e := &Engine{data: data, quiet: quiet, dialog: re, states: map[string]*LabState{}, drops: map[string]time.Time{}}
+	spectrum, err := filepath.Abs(expandHome(cfgOr("SPECTRUM", "/")))
+	if st, serr := os.Stat(spectrum); err != nil || serr != nil || !st.IsDir() {
+		return nil, E("err.bad_spectrum", "dir", spectrum)
+	}
+	e := &Engine{data: data, quiet: quiet, dialog: re, spectrum: spectrum, states: map[string]*LabState{}, drops: map[string]time.Time{}}
 	e.scrubServer()
 	return e, nil
 }
@@ -284,6 +290,11 @@ func expandHome(p string) string {
 	return p
 }
 
+// inSpectrum: dir, symlinks resolved, is the spectrum or under it.
+func (e *Engine) inSpectrum(dir string) bool {
+	return e.spectrum == "" || resolvesInside(e.spectrum, dir)
+}
+
 func (e *Engine) Create(name, dir, cmd string) (Lab, error) {
 	dir, err := filepath.Abs(expandHome(strings.TrimSpace(dir)))
 	if err != nil {
@@ -291,6 +302,9 @@ func (e *Engine) Create(name, dir, cmd string) (Lab, error) {
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return Lab{}, E("err.no_dir", "dir", dir)
+	}
+	if !e.inSpectrum(dir) {
+		return Lab{}, E("err.outside_spectrum", "dir", dir, "spectrum", e.spectrum)
 	}
 	if name = strings.TrimSpace(name); name == "" {
 		name = filepath.Base(dir)
@@ -569,7 +583,8 @@ func (e *Engine) Handler() http.Handler {
 		c.JSON(200, gin.H{"ok": true})
 	})
 
-	// dirs completes a path prefix, for the "new lab" form.
+	// dirs completes a path prefix, for the "new lab" form, within the
+	// spectrum: above it, the only suggestion is the spectrum itself.
 	r.GET("/api/dirs", func(c *gin.Context) {
 		p := expandHome(c.Query("p"))
 		dir, prefix := filepath.Split(p)
@@ -577,6 +592,13 @@ func (e *Engine) Handler() http.Handler {
 			dir = "/"
 		}
 		out := []string{}
+		if !e.inSpectrum(dir) {
+			if strings.HasPrefix(e.spectrum, p) {
+				out = append(out, e.spectrum)
+			}
+			c.JSON(200, out)
+			return
+		}
 		entries, _ := os.ReadDir(dir)
 		for _, en := range entries {
 			name := en.Name()
@@ -584,7 +606,7 @@ func (e *Engine) Handler() http.Handler {
 				continue
 			}
 			full := filepath.Join(dir, name)
-			if st, err := os.Stat(full); err == nil && st.IsDir() {
+			if st, err := os.Stat(full); err == nil && st.IsDir() && e.inSpectrum(full) {
 				if out = append(out, full); len(out) == 40 {
 					break
 				}
@@ -898,7 +920,7 @@ func resolvesInside(base, p string) bool {
 	if err != nil {
 		return false
 	}
-	return real == root || strings.HasPrefix(real, root+string(os.PathSeparator))
+	return real == root || strings.HasPrefix(real, strings.TrimSuffix(root, string(os.PathSeparator))+string(os.PathSeparator))
 }
 
 // mkdir is MkdirAll that remembers the topmost directory it had to create.
@@ -1083,6 +1105,19 @@ func receive(req *http.Request, dir string, overwrite bool) (n int, size int64, 
 
 // terminal bridges one browser xterm.js to one `tmux attach` running in a PTY.
 // Binary frames are bytes both ways; text frames are {"cols":…,"rows":…}.
+// redraw repaints the whole screen of the tmux client run as pid. The page
+// sends its size once its layout has settled: a screen drawn while the page
+// was still moving (fonts, the bash panel) is left half-stale otherwise.
+func (e *Engine) redraw(pid int) {
+	out, _ := e.tmux("list-clients", "-F", "#{client_pid} #{client_name}")
+	for _, line := range strings.Split(out, "\n") {
+		if p, name, ok := strings.Cut(line, " "); ok && p == strconv.Itoa(pid) {
+			e.tmux("refresh-client", "-t", name)
+			return
+		}
+	}
+}
+
 func (e *Engine) terminal(c *gin.Context, session string) {
 	// Origin is checked by the hub before the request gets here.
 	ws, err := websocket.Accept(c.Writer, c.Request, &websocket.AcceptOptions{InsecureSkipVerify: true})
@@ -1140,6 +1175,7 @@ func (e *Engine) terminal(c *gin.Context, session string) {
 			var sz struct{ Cols, Rows int }
 			if json.Unmarshal(data, &sz) == nil {
 				pty.Setsize(tty, size(sz.Cols, sz.Rows))
+				e.redraw(cmd.Process.Pid)
 			}
 			continue
 		}

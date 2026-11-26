@@ -2,5 +2,5 @@
   <rect width="512" height="512" fill="#000"/>
   <path d="M96 96h320v240l-80 80H96z" fill="#ffe45c"/>
   <path d="M416 336h-80v80z" fill="#b89f1f"/>
-  <path d="M160 320V176h40l56 76 56-76h40v144h-40v-84l-56 74-56-74v84z" fill="#141414"/>
+  <g transform="translate(164 164) scale(.82)" fill="#141414"><path d="M0 0H100V62H24V100H0ZM24 24V38H76V24Z" fill-rule="evenodd"/><path transform="translate(124 0)" d="M0 0H100V24H62V100H38V24H0Z"/><path transform="translate(0 124)" d="M0 0H100V24H24V38H100V100H0V76H76V62H0Z"/><path transform="translate(124 124)" d="M0 0H24V38H76V0H100V100H76V62H24V100H0Z"/></g>
 </svg>

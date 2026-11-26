@@ -281,6 +281,7 @@ chemins) vit là. Jamais dans le code, jamais dans ce dépôt.
 | `POSTERM_HUB`      | —                   | URL du hub, pour `posterm join`                                 |
 | `POSTERM_NAME`     | nom d'hôte          | le nom de la machine sur le mur                               |
 | `POSTERM_DATA`     | `~/.posterm`          | registre, journal, socket tmux, abonnements push, `secrets/`  |
+| `POSTERM_SPECTRUM` | `/`                | les labos vivent sous ce dossier : aucun labo hors de lui, le formulaire ne propose que ce qu'il contient |
 | `POSTERM_QUIET`    | `3`                 | secondes de silence avant qu'un labo ne soit plus « en cours »|
 | `POSTERM_QUESTION` | `src/engine.go`     | regex des dialogues qui valent question (remplace le défaut)  |
 

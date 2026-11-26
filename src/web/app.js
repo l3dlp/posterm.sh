@@ -438,6 +438,16 @@ function ensureTerm() {
   if (!term) [term, fit] = newTerm($('#term'), () => sock);
 }
 
+// settled: once the socket is open and the fonts are in, measure again and
+// send the size, which makes the server repaint the whole tmux screen.
+function settled(t, f, s) {
+  s.addEventListener('open', () => document.fonts.ready.then(() => requestAnimationFrame(() => {
+    if (s.readyState !== 1) return;
+    f.fit();
+    s.send(JSON.stringify({ cols: t.cols, rows: t.rows }));
+  })));
+}
+
 function detach() {
   const s = sock;
   sock = null;
@@ -452,6 +462,7 @@ function attach() {
   const s = sock = new WebSocket(wsURL('/ws', term));
   s.binaryType = 'arraybuffer';
   s.onmessage = e => term.write(new Uint8Array(e.data));
+  settled(term, fit, s);
   s.onclose = () => {
     if (sock !== s) return;
     sock = null;
@@ -507,6 +518,7 @@ function attachShell() {
   const s = shSock = new WebSocket(wsURL('/sh', shTerm));
   s.binaryType = 'arraybuffer';
   s.onmessage = e => shTerm.write(new Uint8Array(e.data));
+  settled(shTerm, shFit, s);
   s.onclose = () => {
     if (shSock !== s) return;
     shSock = null;

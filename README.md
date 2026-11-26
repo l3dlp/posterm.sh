@@ -259,6 +259,7 @@ lives there. Never in the code, never in this repo.
 | `POSTERM_HUB`      | —                | hub URL, for `posterm join`                                     |
 | `POSTERM_NAME`     | hostname         | the machine's name on the wall                                |
 | `POSTERM_DATA`     | `~/.posterm`       | registry, journal, tmux socket, push subscriptions, `secrets/` |
+| `POSTERM_SPECTRUM` | `/`             | labs live under this dir: no lab outside it, the form only suggests dirs inside it |
 | `POSTERM_QUIET`    | `3`              | seconds of silence before a lab stops being "running"         |
 | `POSTERM_QUESTION` | `src/engine.go`  | regex of dialogs that count as a question (replaces default)  |
 
